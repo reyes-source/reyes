@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TIA Portal Simulador PLC - Faja Clasificadora GRAFCET & Ladder</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-panel: #162032;
+      --bg-header: #1e293b;
+      --border-color: #334155;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent-green: #10b981;
+      --accent-green-glow: rgba(16, 185, 129, 0.35);
+      --accent-amber: #f59e0b;
+      --accent-blue: #38bdf8;
+      --accent-red: #ef4444;
+      --font-mono: 'Consolas', 'Courier New', monospace;
+      --font-sans: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* HEADER SUPERIOR ESTILO TIA PORTAL */
+    header {
+      background: linear-gradient(90deg, #0b1324, #17253f);
+      border-bottom: 1px solid var(--border-color);
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-title { font-weight: 700; color: #38bdf8; font-size: 15px; }
+    .nav-tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      background: #1e293b;
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      padding: 6px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+    .tab-btn.active {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
+    }
+    .plc-status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .led-run {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #475569; display: inline-block;
+    }
+    .led-run.on {
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    /* CONTENEDORES DE PÁGINAS */
+    .page { display: none; flex: 1; overflow: hidden; }
+    .page.active { display: flex; }
+
+    /* ================= PÁGINA 1: PROBLEMA, PROCESO Y MEMORIA ================= */
+    #page-doc {
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 24px 40px;
+      gap: 24px;
+      background: radial-gradient(circle at top right, #16243d, #0f172a 60%);
+    }
+    .doc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .card h2 {
+      color: var(--accent-blue);
+      font-size: 16px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .card p, .card li {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+    .card ul { padding-left: 20px; }
+    .highlight { color: var(--accent-amber); font-weight: bold; }
+    .highlight-green { color: var(--accent-green); font-weight: bold; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid var(--border-color);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    th { background: #1e293b; color: var(--accent-blue); }
+    td.addr { font-family: var(--font-mono); color: var(--accent-amber); font-weight: bold; }
+
+    /* ================= PÁGINA 2: SIMULADOR PLC (GRAFCET | FAJA EN EL MEDIO | LADDER) ================= */
+    #page-sim {
+      display: none;
+      grid-template-columns: 255px 1.05fr 1.15fr;
+      gap: 6px;
+      padding: 6px;
+      background: #090d16;
+    }
+    #page-sim.active { display: grid; }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .panel-header {
+      background: var(--bg-header);
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* COLUMNA IZQUIERDA: GRAFCET */
+    .grafcet-canvas-wrap {
+      flex: 1;
+      background: #0d1422;
+      padding: 12px 8px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .step-box {
+      width: 150px;
+      border: 2px solid #475569;
+      background: #1e293b;
+      border-radius: 4px;
+      padding: 6px 8px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      position: relative;
+      transition: 0.2s;
+    }
+    .step-box.initial { outline: 2px solid #64748b; outline-offset: 2px; }
+    .step-box.active {
+      border-color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.18);
+      box-shadow: 0 0 12px var(--accent-green-glow);
+      color: #fff;
+    }
+    .step-title { font-weight: bold; color: var(--accent-blue); }
+    .step-box.active .step-title { color: var(--accent-green); }
+    .step-action {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 3px;
+      background: #0f172a;
+      padding: 2px 4px;
+      border-radius: 3px;
+    }
+    .trans-line {
+      width: 2px;
+      height: 24px;
+      background: #475569;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .trans-bar {
+      width: 22px;
+      height: 3px;
+      background: #64748b;
+    }
+    .trans-label {
+      position: absolute;
+      left: 16px;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--accent-amber);
+    }
+    .grafcet-branch {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .grafcet-branch .step-box { width: 110px; font-size: 10.5px; }
+
+    /* COLUMNA CENTRAL: PLANTA FAJA TRANSPORTADORA */
+    .plant-wrap {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #0b111e;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .conveyor-status-banner {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: bold;
+      padding: 8px;
+      background: #162032;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      color: var(--accent-blue);
+    }
+    canvas#conveyorCanvas {
+      width: 100%;
+      height: 270px;
+      background: #080d17;
+      border: 1px solid #283548;
+      border-radius: 6px;
+      display: block;
+    }
+    .plant-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+    }
+    .btn {
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #fff;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn:hover { background: #334155; }
+    .btn-run { background: #059669; border-color: #10b981; }
+    .btn-run:hover { background: #10b981; }
+    .btn-stop { background: #b91c1c; border-color: #ef4444; }
+    .btn-stop:hover { background: #dc2626; }
+    .btn-accent { background: #0369a1; border-color: #38bdf8; }
+    .btn-accent:hover { background: #0284c7; }
+    .btn-fe { background: #9a3412; border-color: #f97316; color: #ffedd5; }
+    .btn-nofe { background: #075985; border-color: #38bdf8; color: #e0f2fe; }
+    .btn-auto.on { background: #065f46; border-color: #10b981; color: #d1fae5; }
+
+    .param-box {
+      background: #131c2e;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+    .param-box input {
+      width: 64px;
+      background: #090d16;
+      border: 1px solid var(--accent-amber);
+      color: var(--accent-amber);
+      font-family: var(--font-mono);
+      font-weight: bold;
+      padding: 4px 6px;
+      border-radius: 3px;
+      text-align: center;
+    }
+
+    .operator-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: auto;
+    }
+    .op-btn {
+      padding: 14px 8px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+      transition: transform 0.08s;
+    }
+    .op-btn:active { transform: translateY(3px); }
+    .op-start { background: #16a34a; border: 1px solid #4ade80; }
+    .op-stop { background: #d97706; border: 1px solid #fbbf24; }
+    .op-reset { background: #dc2626; border: 1px solid #f87171; }
+    .op-sub { display: block; font-size: 10px; font-weight: normal; opacity: 0.85; margin-top: 2px; font-family: var(--font-mono); }
+
+    /* COLUMNA DERECHA: LADDER ENGINE EDITABLE */
+    .ladder-toolbar {
+      padding: 6px 8px;
+      background: #131c2e;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .ladder-toolbar .btn {
+      padding: 4px 7px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+    .toolbar-sep {
+      width: 1px;
+      height: 20px;
+      background: #334155;
+      margin: 0 2px;
+    }
+    .ladder-editor {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      background: #0b111e;
+      font-family: var(--font-mono);
+    }
+    .network {
+      background: #131c2e;
+      border: 1px solid #283548;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      padding: 8px;
+      transition: border-color 0.15s;
+    }
+    .network.selected-net {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+    }
+    .network-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--accent-blue);
+      margin-bottom: 8px;
+      border-bottom: 1px dashed #334155;
+      padding-bottom: 4px;
+      gap: 6px;
+    }
+    .rung {
+      display: flex;
+      align-items: stretch;
+      min-height: 54px;
+      position: relative;
+      overflow-x: auto;
+      padding: 4px 0;
+    }
+    .power-rail {
+      width: 4px;
+      background: #475569;
+      flex-shrink: 0;
+    }
+    .power-rail.energized {
+      background: var(--accent-green);
+      box-shadow: 0 0 6px var(--accent-green);
+    }
+    .branches-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      flex: 1;
+      gap: 8px;
+    }
+    .branch-row {
+      display: flex;
+      align-items: center;
+      min-height: 48px;
+      position: relative;
+    }
+    .branch-row.is-subbranch::before,
+    .branch-row.is-subbranch::after {
+      content: '';
+      position: absolute;
+      top: -28px;
+      height: 52px;
+      width: 2px;
+      background: #475569;
+    }
+    .branch-row.is-subbranch::before { left: 0; }
+    .branch-row.is-subbranch::after { right: 0; }
+    .branch-row.is-subbranch.energized-left::before,
+    .branch-row.is-subbranch.energized-right::after {
+      background: var(--accent-green);
+      box-shadow: 0 0 6px var(--accent-green);
+    }
+    .coils-col {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .wire {
+      height: 2px;
+      min-width: 14px;
+      flex: 1;
+      background: #475569;
+      transition: 0.12s;
+    }
+    .wire.fixed { flex: 0 0 14px; }
+    .wire.energized {
+      background: var(--accent-green);
+      box-shadow: 0 0 6px var(--accent-green);
+    }
+    .ld-element {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .ld-element:hover {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .ld-tag {
+      font-size: 10px;
+      color: var(--accent-amber);
+      background: #0f172a;
+      padding: 1px 4px;
+      border-radius: 2px;
+      border: 1px solid #334155;
+      margin-bottom: 2px;
+    }
+    .ld-symbol {
+      font-size: 14px;
+      font-weight: bold;
+      color: #94a3b8;
+      letter-spacing: -1px;
+    }
+    .ld-element.active .ld-symbol {
+      color: var(--accent-green);
+      text-shadow: 0 0 8px var(--accent-green);
+    }
+    .ld-name { font-size: 10px; color: #cbd5e1; margin-top: 2px; }
+
+    /* PANEL INFERIOR DERECHO: CONSOLA + TABLA DE OBSERVACIÓN */
+    .bottom-central {
+      height: 165px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      border-top: 1px solid var(--border-color);
+      background: #0f172a;
+      flex-shrink: 0;
+    }
+    .console-box {
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      overflow-y: auto;
+      border-right: 1px solid var(--border-color);
+      color: #94a3b8;
+    }
+    .watch-box {
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      align-content: start;
+    }
+    .watch-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #162032;
+      padding: 3px 6px;
+      border-radius: 3px;
+    }
+    .bit-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #475569; flex-shrink: 0;
+    }
+    .bit-dot.on { background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green); }
+
+    /* MODAL PARA EDITAR CONTACTO O BOBINA LADDER */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #1e293b; border: 1px solid #38bdf8; border-radius: 8px;
+      padding: 18px; width: 350px;
+    }
+    .modal h3 { font-size: 14px; margin-bottom: 12px; color: #38bdf8; }
+    .modal label { display: block; font-size: 12px; margin-bottom: 4px; color: #cbd5e1; }
+    .modal select {
+      width: 100%; padding: 6px; margin-bottom: 12px;
+      background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR TIA PORTAL -->
+  <header>
+    <div class="brand">
+      <span class="brand-title">TIA Portal V18</span>
+      <span>• Simulador Didáctico PLC •</span>
+      <span style="color:#94a3b8; font-family:var(--font-mono);">Proyecto_Faja_Clasificadora [CPU 1214C]</span>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchPage('doc', this)">1. Problema, Proceso y Memoria</button>
+      <button class="tab-btn" onclick="switchPage('sim', this)">2. Simulador: GRAFCET, Faja y Ladder</button>
+    </div>
+
+    <div class="plc-status">
+      <span class="led-run on" id="headerLed"></span>
+      <span id="headerStatusText" style="color:#10b981; font-weight:bold;">RUN</span>
+      <span style="color:#64748b;">| Scan: 20 ms</span>
+    </div>
+  </header>
+
+  <!-- ==================== PÁGINA 1: DOCUMENTACIÓN ==================== -->
+  <section id="page-doc" class="page active">
+    <div class="doc-grid">
+      <div class="card">
+        <h2>1. Planteamiento del Problema</h2>
+        <p>
+          Se requiere automatizar una <span class="highlight">faja transportadora clasificadora</span> de piezas industriales que distingue entre materiales ferrosos (<span class="highlight">Fe</span>) y no ferrosos (<span class="highlight-green">No-Fe</span>, como aluminio o plástico).
+        </p>
+        <p>
+          El sistema utiliza dos sensores en la zona de inspección:
+        </p>
+        <ul>
+          <li><strong>Sensor Inductivo B1 (IND):</strong> Detecta exclusivamente objetos metálicos ferrosos (<code>%I0.3</code>).</li>
+          <li><strong>Sensor Capacitivo B2 (CAP):</strong> Detecta todo tipo de objetos (metálicos y no metálicos) al pasar por la estación de clasificación (<code>%I0.4</code>).</li>
+        </ul>
+        <p>
+          Adicionalmente, el sistema incorpora un <span class="highlight">Contador de Lote (C1)</span> programado en Ladder que detiene automáticamente todo el circuito una vez alcanzada la cantidad máxima de piezas configurada.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>2. Descripción del Proceso (GRAFCET)</h2>
+        <ul>
+          <li><strong>Etapa 0 (Reposo - E0):</strong> Faja detenida (<code>M1 = 0</code>), pistón retraído (<code>Y1 = 0</code>). Espera pulsador <code>START (S1)</code> y que el contador <code>C1</code> no haya llegado a su límite.</li>
+          <li><strong>Etapa 1 (Transporte - E1):</strong> Se activa el motor de la faja (<code>M1 = 1</code>). Las piezas ingresan por el sensor de entrada <code>FC1</code> y avanzan hacia los sensores.</li>
+          <li><strong>Etapa 2 (Clasificación Metal Fe - E2):</strong> Si <code>B1 (IND)</code> y <code>B2 (CAP)</code> detectan pieza simultáneamente, es metal <strong>Fe</strong>. Se activa el desviador neumático <code>Y1</code> enviando la pieza a la <strong>TOLVA Fe</strong> e incrementando <code>C1</code>.</li>
+          <li><strong>Etapa 3 (Paso Libre No-Fe - E3):</strong> Si solo <code>B2 (CAP)</code> detecta pieza (<code>NOT B1</code>), es <strong>No-Fe</strong>. El desviador <code>Y1</code> permanece retraído y la pieza cae al final en la <strong>TOLVA No-Fe</strong> (sensor <code>FC2</code>), incrementando <code>C1</code>.</li>
+          <li><strong>Etapa 4 (Fin de Lote - E4):</strong> Cuando <code>C1.CV >= PV</code> (ej. 5 piezas), el circuito apaga la faja automáticamente y enciende la alarma de lote completo hasta pulsar <code>RESET</code>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Tabla de Asignación de Memoria del PLC (S7-1200)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Dirección</th>
+            <th>Símbolo</th>
+            <th>Tipo de Dato</th>
+            <th>Descripción Funcional</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="addr">%I0.0</td><td>START (S1)</td><td>BOOL</td><td>Pulsador de marcha del sistema (NA)</td></tr>
+          <tr><td class="addr">%I0.1</td><td>STOP (S2)</td><td>BOOL</td><td>Pulsador de paro de emergencia / pausa</td></tr>
+          <tr><td class="addr">%I0.2</td><td>RESET (S3)</td><td>BOOL</td><td>Reinicia el contador de piezas C1 y retorna a Etapa 0</td></tr>
+          <tr><td class="addr">%I0.3</td><td>B1_IND</td><td>BOOL</td><td>Sensor Inductivo: detecta solo metales (Fe)</td></tr>
+          <tr><td class="addr">%I0.4</td><td>B2_CAP</td><td>BOOL</td><td>Sensor Capacitivo: detecta todo tipo de material (Fe y No-Fe)</td></tr>
+          <tr><td class="addr">%I0.5</td><td>FC1_IN</td><td>BOOL</td><td>Sensor fotoeléctrico de entrada de pieza</td></tr>
+          <tr><td class="addr">%I0.6</td><td>FC2_OUT</td><td>BOOL</td><td>Sensor fotoeléctrico de salida a tolva No-Fe</td></tr>
+          <tr><td class="addr">%Q0.0</td><td>MOTOR_FAJA</td><td>BOOL</td><td>Contactor KM1: activa el movimiento de la faja transportadora</td></tr>
+          <tr><td class="addr">%Q0.1</td><td>PISTON_Y1</td><td>BOOL</td><td>Electroválvula Y1: expulsa piezas metálicas hacia TOLVA Fe</td></tr>
+          <tr><td class="addr">%Q0.2</td><td>LUZ_LOTE</td><td>BOOL</td><td>Piloto indicador de lote completado (circuito detenido)</td></tr>
+          <tr><td class="addr">%M0.0 - %M0.4</td><td>E0 .. E4</td><td>BOOL</td><td>Marcas internas de estado para etapas del GRAFCET</td></tr>
+          <tr><td class="addr">%C1</td><td>CONT_PIEZAS</td><td>CTU</td><td>Contador ascendente de piezas procesadas (Preset configurable en Ladder)</td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top: 16px; text-align: right;">
+        <button class="btn btn-run" style="padding:10px 20px; font-size:14px;" onclick="switchPage('sim', document.querySelectorAll('.tab-btn')[1])">
+          Ir al Simulador en Vivo →
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PÁGINA 2: SIMULADOR PLC ==================== -->
+  <section id="page-sim" class="page">
+
+    <!-- PANEL IZQUIERDO: GRAFCET -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>GRAFCET • CLASIFICADOR</span>
+        <span id="grafcetStageBadge" style="color:var(--accent-green);">ETAPA E0</span>
+      </div>
+      <div class="grafcet-canvas-wrap">
+        <div class="step-box initial active" id="g-step-0">
+          <div class="step-title">ETAPA 0 (%M0.0)</div>
+          <div class="step-action">Faja OFF • Y1 OFF</div>
+        </div>
+        <div class="trans-line">
+          <div class="trans-bar"></div>
+          <span class="trans-label">S1 * NOT(C1.Q)</span>
+        </div>
+
+        <div class="step-box" id="g-step-1">
+          <div class="step-title">ETAPA 1 (%M0.1)</div>
+          <div class="step-action">Q0.0 = 1 (Mover Faja)</div>
+        </div>
+        <div class="trans-line">
+          <div class="trans-bar"></div>
+          <span class="trans-label">B2_CAP (Pieza)</span>
+        </div>
+
+        <div class="grafcet-branch">
+          <div style="display:flex; flex-direction:column; align-items:center;">
+            <div style="font-size:10px; color:#f97316; font-family:var(--font-mono); margin-bottom:3px;">B1_IND = 1</div>
+            <div class="step-box" id="g-step-2">
+              <div class="step-title">ETAPA 2 (%M0.2)</div>
+              <div class="step-action">Y1=1 (Tolva Fe)</div>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:center;">
+            <div style="font-size:10px; color:#38bdf8; font-family:var(--font-mono); margin-bottom:3px;">B1_IND = 0</div>
+            <div class="step-box" id="g-step-3">
+              <div class="step-title">ETAPA 3 (%M0.3)</div>
+              <div class="step-action">Y1=0 (Tolva No-Fe)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="trans-line" style="margin-top:6px;">
+          <div class="trans-bar"></div>
+          <span class="trans-label">Pieza Clasificada (C1+1)</span>
+        </div>
+
+        <div class="step-box" id="g-step-4">
+          <div class="step-title">ETAPA 4 (%M0.4)</div>
+          <div class="step-action" id="g-c1-label">Lote C1 = 0 / 5</div>
+        </div>
+        <div class="trans-line">
+          <div class="trans-bar"></div>
+          <span class="trans-label">C1.Q=1 → Fin / Else E1</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL CENTRAL: PLANTA INDUSTRIAL / FAJA TRANSPORTADORA -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>PLANTA INDUSTRIAL • FAJA CLASIFICADORA</span>
+        <span id="beltSpeedBadge" style="color:#94a3b8;">0.0 m/s</span>
+      </div>
+
+      <div class="plant-wrap">
+        <div class="conveyor-status-banner" id="plantBanner">
+          ■ FAJA DETENIDA — PULSA START (S1) PARA INICIAR
+        </div>
+
+        <canvas id="conveyorCanvas" width="480" height="270"></canvas>
+
+        <!-- BOTONES DE INYECCIÓN DE PIEZAS -->
+        <div class="plant-controls">
+          <button class="btn btn-fe" onclick="spawnPiece('Fe')">+ Pieza Fe (Metal)</button>
+          <button class="btn btn-nofe" onclick="spawnPiece('No-Fe')">+ Pieza No-Fe</button>
+          <button class="btn btn-auto on" id="btnAutoFeed" onclick="toggleAutoFeed()">Auto-Alimentación: ON</button>
+          <button class="btn" onclick="clearBelt()">Limpiar Cinta</button>
+        </div>
+
+        <!-- CONFIGURACIÓN DEL CONTADOR DE PARO AUTOMÁTICO -->
+        <div class="param-box">
+          <div>
+            <strong style="color:var(--accent-amber);">Contador Lote C1 (Apagado automático):</strong>
+            <div style="font-size:11px; color:#94a3b8;">Detiene la faja al llegar a la cantidad límite</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span>Límite PV:</span>
+            <input type="number" id="counterPresetInput" value="5" min="1" max="50" onchange="updatePreset(this.value)" />
+          </div>
+        </div>
+
+        <!-- BOTONERA DEL OPERADOR -->
+        <div class="operator-panel">
+          <button class="op-btn op-start" onclick="pressStart()">
+            START (S1)
+            <span class="op-sub">%I0.0 • Marcha</span>
+          </button>
+          <button class="op-btn op-stop" onclick="pressStop()">
+            STOP (S2)
+            <span class="op-sub">%I0.1 • Paro</span>
+          </button>
+          <button class="op-btn op-reset" onclick="resetPLC()">
+            RESET (S3)
+            <span class="op-sub">%I0.2 • Reiniciar C1</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL DERECHO: EDITOR LADDER + CONSOLA + TABLA -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>LADDER ENGINE • MAIN [OB1]</span>
+        <span style="color:var(--accent-amber); font-size:11px;">Clic en elemento para editar</span>
+      </div>
+
+      <!-- BARRA COMPLETA DE COMPONENTES LADDER -->
+      <div class="ladder-toolbar">
+        <button class="btn btn-run" onclick="setPlcRun(true)" title="Compilar y ejecutar PLC">▶ RUN</button>
+        <button class="btn btn-stop" onclick="setPlcRun(false)" title="Detener CPU">■ STOP</button>
+        <span class="toolbar-sep"></span>
+        <button class="btn" onclick="insertComponent('NO')" title="Insertar Contacto Abierto">—| |—</button>
+        <button class="btn" onclick="insertComponent('NC')" title="Insertar Contacto Cerrado">—|/|—</button>
+        <button class="btn" onclick="insertComponent('P')" title="Insertar Flanco Positivo">—|P|—</button>
+        <span class="toolbar-sep"></span>
+        <button class="btn" onclick="setSelectedCoil('COIL')" title="Bobina Normal">—( )—</button>
+        <button class="btn" onclick="setSelectedCoil('SET')" title="Bobina SET">—(S)—</button>
+        <button class="btn" onclick="setSelectedCoil('RESET')" title="Bobina RESET">—(R)—</button>
+        <button class="btn" onclick="setSelectedCoil('CTU')" title="Contador CTU">[CTU]</button>
+        <span class="toolbar-sep"></span>
+        <button class="btn btn-accent" onclick="addBranchToSelected()" title="Añadir rama en paralelo OR">+ Rama OR</button>
+        <button class="btn btn-accent" onclick="addCustomRung()" title="Nuevo segmento">+ Segmento</button>
+        <button class="btn" onclick="loadDefaultLadder()" title="Restaurar programa original">Restaurar</button>
+      </div>
+
+      <div class="ladder-editor" id="ladderContainer"></div>
+
+      <!-- CONSOLA Y TABLA DE OBSERVACIÓN -->
+      <div class="bottom-central">
+        <div class="console-box" id="consoleLog">
+          <div style="color:#10b981;">[OK] Compilación correcta (Main OB1).</div>
+          <div>[INFO] PLC en RUN. Pulsa START (S1) para arrancar la faja.</div>
+        </div>
+        <div class="watch-box" id="watchTable"></div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- MODAL PARA EDITAR CONTACTO O BOBINA LADDER -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <h3 id="modalTitle">Editar Instrucción Ladder</h3>
+      <label>Tipo de componente:</label>
+      <select id="modalType"></select>
+
+      <label>Variable asignada (Memoria / Entrada / Salida):</label>
+      <select id="modalVar">
+        <option value="I0_0">%I0.0 (START S1)</option>
+        <option value="I0_1">%I0.1 (STOP S2)</option>
+        <option value="I0_2">%I0.2 (RESET S3)</option>
+        <option value="I0_3">%I0.3 (B1_IND - Metal)</option>
+        <option value="I0_4">%I0.4 (B2_CAP - Todo)</option>
+        <option value="I0_5">%I0.5 (FC1_IN)</option>
+        <option value="I0_6">%I0.6 (FC2_OUT)</option>
+        <option value="M0_0">%M0.0 (Etapa E0)</option>
+        <option value="M0_1">%M0.1 (Etapa E1)</option>
+        <option value="M0_2">%M0.2 (Etapa E2)</option>
+        <option value="M0_3">%M0.3 (Etapa E3)</option>
+        <option value="M0_4">%M0.4 (Etapa E4)</option>
+        <option value="C1_Q">%C1.Q (Fin de Lote)</option>
+        <option value="Q0_0">%Q0.0 (MOTOR_FAJA)</option>
+        <option value="Q0_1">%Q0.1 (PISTON_Y1)</option>
+        <option value="Q0_2">%Q0.2 (LUZ_LOTE)</option>
+      </select>
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button class="btn btn-stop" id="btnDeleteContact" onclick="deleteSelectedContact()">Eliminar</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="closeModal()">Cancelar</button>
+          <button class="btn btn-run" onclick="saveElementEdit()">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ================= ESTADO GLOBAL DEL PLC ================= */
+    const PLC = {
+      run: true,
+      autoFeed: true,
+      stage: 0,
+      vars: {
+        I0_0: false, I0_1: false, I0_2: false,
+        I0_3: false, I0_4: false, I0_5: false, I0_6: false,
+        Q0_0: false, Q0_1: false, Q0_2: false,
+        M0_0: true,  M0_1: false, M0_2: false, M0_3: false, M0_4: false,
+        C1_Q: false
+      },
+      counter: { cv: 0, pv: 5 },
+      tolvaFe: 0,
+      tolvaNoFe: 0,
+      pieces: [],
+      beltOffset: 0,
+      pistonExtension: 0,
+      spawnTimer: 0
+    };
+
+    const VAR_LABELS = {
+      I0_0: '%I0.0 START', I0_1: '%I0.1 STOP', I0_2: '%I0.2 RESET',
+      I0_3: '%I0.3 B1_IND', I0_4: '%I0.4 B2_CAP', I0_5: '%I0.5 FC1',
+      I0_6: '%I0.6 FC2', Q0_0: '%Q0.0 FAJA', Q0_1: '%Q0.1 PISTON_Y1',
+      Q0_2: '%Q0.2 FIN_LOTE', M0_0: '%M0.0 E0', M0_1: '%M0.1 E1',
+      M0_2: '%M0.2 E2', M0_3: '%M0.3 E3', M0_4: '%M0.4 E4', C1_Q: '%C1.Q LOTE'
+    };
+
+    let ladderRungs = [];
+    let selectedRungIdx = 0;
+    let editingTarget = null; // { rIdx, part: 'contact' | 'coil', bIdx, cIdx }
+    const prevVars = {};
+    const prevCtuPower = {};
+
+    function getSymbolStr(type) {
+      const map = {
+        NO: '—| |—',
+        NC: '—|/|—',
+        P:  '—|P|—',
+        COIL: '—( )—',
+        SET: '—(S)—',
+        RESET: '—(R)—',
+        CTU: `[CTU ${PLC.counter.cv}/${PLC.counter.pv}]`
+      };
+      return map[type] || '—| |—';
+    }
+
+    /* ================= PROGRAMA LADDER EDITABLE ================= */
+    function loadDefaultLadder() {
+      ladderRungs = [
+        {
+          id: 1,
+          title: 'Segmento 1: Marcha / Enclavamiento Faja (%Q0.0)',
+          branches: [
+            [
+              { type: 'NO', var: 'M0_1', name: 'E1_RUN' },
+              { type: 'NC', var: 'C1_Q', name: 'NOT_LOTE' },
+              { type: 'NC', var: 'I0_1', name: 'STOP' }
+            ]
+          ],
+          coil: { type: 'COIL', var: 'Q0_0', name: 'MOTOR_FAJA' }
+        },
+        {
+          id: 2,
+          title: 'Segmento 2: Metal Fe (B1_IND + B2_CAP) → Pistón Y1',
+          branches: [
+            [
+              { type: 'NO', var: 'Q0_0', name: 'FAJA_ON' },
+              { type: 'NO', var: 'I0_3', name: 'B1_IND' },
+              { type: 'NO', var: 'I0_4', name: 'B2_CAP' }
+            ]
+          ],
+          coil: { type: 'COIL', var: 'Q0_1', name: 'PISTON_Y1' }
+        },
+        {
+          id: 3,
+          title: 'Segmento 3: Contador de Lote C1 (Paro al llegar a PV)',
+          branches: [
+            [
+              { type: 'P',  var: 'I0_4', name: 'PULSO_B2' },
+              { type: 'NC', var: 'I0_2', name: 'RESET' }
+            ]
+          ],
+          coil: { type: 'CTU', var: 'C1_Q', name: 'CONT_C1' }
+        },
+        {
+          id: 4,
+          title: 'Segmento 4: Alarma Lote Completado (%Q0.2)',
+          branches: [
+            [
+              { type: 'NO', var: 'C1_Q', name: 'C1_LLENO' }
+            ]
+          ],
+          coil: { type: 'COIL', var: 'Q0_2', name: 'LUZ_LOTE' }
+        }
+      ];
+      selectedRungIdx = 0;
+      logConsole('[OK] Programa Ladder cargado en OB1.');
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function selectRung(rIdx) {
+      selectedRungIdx = rIdx;
+      document.querySelectorAll('.network').forEach((el, idx) => {
+        el.classList.toggle('selected-net', idx === rIdx);
+      });
+    }
+
+    function insertComponent(type) {
+      if (ladderRungs.length === 0) addCustomRung();
+      const rIdx = Math.min(selectedRungIdx, ladderRungs.length - 1);
+      ladderRungs[rIdx].branches[0].push({ type, var: 'I0_0', name: 'START' });
+      logConsole(`[EDIT] Contacto ${type} insertado en Segmento ${rIdx + 1}.`);
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function setSelectedCoil(coilType) {
+      if (ladderRungs.length === 0) addCustomRung();
+      const rIdx = Math.min(selectedRungIdx, ladderRungs.length - 1);
+      ladderRungs[rIdx].coil.type = coilType;
+      logConsole(`[EDIT] Bobina del Segmento ${rIdx + 1} cambiada a ${coilType}.`);
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function addBranchToSelected() {
+      if (ladderRungs.length === 0) addCustomRung();
+      const rIdx = Math.min(selectedRungIdx, ladderRungs.length - 1);
+      ladderRungs[rIdx].branches.push([{ type: 'NO', var: 'Q0_0', name: 'ENCLAV' }]);
+      logConsole(`[EDIT] Rama OR añadida al Segmento ${rIdx + 1}.`);
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function addCustomRung() {
+      const num = ladderRungs.length + 1;
+      ladderRungs.push({
+        id: Date.now(),
+        title: `Segmento ${num}: Lógica Personalizada`,
+        branches: [[{ type: 'NO', var: 'I0_3', name: 'B1_IND' }]],
+        coil: { type: 'COIL', var: 'Q0_2', name: 'SALIDA_AUX' },
+        removable: true
+      });
+      selectedRungIdx = ladderRungs.length - 1;
+      logConsole(`[EDIT] Segmento ${num} añadido.`);
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function removeRung(index) {
+      ladderRungs.splice(index, 1);
+      selectedRungIdx = Math.max(0, index - 1);
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function addContactToRung(rIdx, bIdx = 0) {
+      ladderRungs[rIdx].branches[bIdx].push({ type: 'NO', var: 'I0_0', name: 'START' });
+      logConsole(`[EDIT] Contacto añadido al Segmento ${rIdx + 1}.`);
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function buildLadderDOM() {
+      const container = document.getElementById('ladderContainer');
+      container.innerHTML = '';
+
+      ladderRungs.forEach((rung, rIdx) => {
+        const netDiv = document.createElement('div');
+        netDiv.className = `network ${selectedRungIdx === rIdx ? 'selected-net' : ''}`;
+        netDiv.id = `net-${rIdx}`;
+        netDiv.onclick = () => selectRung(rIdx);
+
+        let html = `<div class="network-header">
+          <span>${rung.title}</span>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <button class="btn" style="padding:2px 6px; font-size:10px;" onclick="event.stopPropagation(); addContactToRung(${rIdx}, 0)">+ Contacto</button>
+            <button class="btn" style="padding:2px 6px; font-size:10px;" onclick="event.stopPropagation(); selectRung(${rIdx}); addBranchToSelected()">+ OR</button>
+            ${rung.removable ? `<button class="btn btn-stop" style="padding:2px 6px; font-size:10px;" onclick="event.stopPropagation(); removeRung(${rIdx})">✕</button>` : ''}
+          </div>
+        </div>
+        <div class="rung">
+          <div class="power-rail" id="rail-l-${rIdx}"></div>
+          <div class="branches-col">`;
+
+        rung.branches.forEach((branch, bIdx) => {
+          const isSub = bIdx > 0;
+          html += `<div class="branch-row ${isSub ? 'is-subbranch' : ''}" id="br-${rIdx}-${bIdx}">`;
+          branch.forEach((c, cIdx) => {
+            const tag = '%' + c.var.replace('_', '.');
+            html += `
+              <div class="wire fixed" id="w-${rIdx}-${bIdx}-${cIdx}"></div>
+              <div class="ld-element" id="el-${rIdx}-${bIdx}-${cIdx}"
+                   onclick="event.stopPropagation(); openEditModal(${rIdx}, 'contact', ${bIdx}, ${cIdx})"
+                   title="Clic para editar contacto">
+                <span class="ld-tag">${tag}</span>
+                <span class="ld-symbol">${getSymbolStr(c.type)}</span>
+                <span class="ld-name">${c.name}</span>
+              </div>
+            `;
+          });
+          html += `<div class="wire" id="wend-${rIdx}-${bIdx}"></div></div>`;
+        });
+
+        const coilTag = '%' + rung.coil.var.replace('_', '.');
+        html += `
+          </div>
+          <div class="coils-col">
+            <div class="wire fixed" id="wcoil-${rIdx}"></div>
+            <div class="ld-element" id="coil-${rIdx}"
+                 onclick="event.stopPropagation(); openEditModal(${rIdx}, 'coil', 0, 0)"
+                 title="Clic para editar bobina">
+              <span class="ld-tag">${coilTag}</span>
+              <span class="ld-symbol" id="coilsym-${rIdx}">${getSymbolStr(rung.coil.type)}</span>
+              <span class="ld-name">${rung.coil.name}</span>
+            </div>
+            <div class="wire fixed" id="wcoil-out-${rIdx}"></div>
+          </div>
+          <div class="power-rail" id="rail-r-${rIdx}"></div>
+        </div>`;
+
+        netDiv.innerHTML = html;
+        container.appendChild(netDiv);
+      });
+    }
+
+    /* ================= MODAL DE EDICIÓN (CONTACTOS Y BOBINAS) ================= */
+    function openEditModal(rIdx, part, bIdx, cIdx) {
+      selectedRungIdx = rIdx;
+      editingTarget = { rIdx, part, bIdx, cIdx };
+      const isCoil = part === 'coil';
+      const item = isCoil ? ladderRungs[rIdx].coil : ladderRungs[rIdx].branches[bIdx][cIdx];
+
+      document.getElementById('modalTitle').textContent = isCoil ? 'Editar Bobina / Bloque' : 'Editar Contacto Ladder';
+      document.getElementById('btnDeleteContact').style.display = isCoil ? 'none' : 'inline-block';
+
+      const typeSel = document.getElementById('modalType');
+      typeSel.innerHTML = isCoil
+        ? `
+          <option value="COIL">Bobina Normal —( )—</option>
+          <option value="SET">Bobina SET —(S)—</option>
+          <option value="RESET">Bobina RESET —(R)—</option>
+          <option value="CTU">Contador Ascendente [CTU]</option>
+        `
+        : `
+          <option value="NO">Contacto Abierto —| |— (NO)</option>
+          <option value="NC">Contacto Cerrado —|/|— (NC)</option>
+          <option value="P">Flanco Positivo —|P|— (P)</option>
+        `;
+
+      typeSel.value = item.type;
+      document.getElementById('modalVar').value = item.var;
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('editModal').classList.remove('open');
+      editingTarget = null;
+    }
+
+    function saveElementEdit() {
+      if (!editingTarget) return;
+      const { rIdx, part, bIdx, cIdx } = editingTarget;
+      const newType = document.getElementById('modalType').value;
+      const newVar = document.getElementById('modalVar').value;
+      const newName = (VAR_LABELS[newVar] || newVar).split(' ')[1] || newVar;
+
+      if (part === 'coil') {
+        ladderRungs[rIdx].coil = { type: newType, var: newVar, name: newName };
+      } else {
+        ladderRungs[rIdx].branches[bIdx][cIdx] = { type: newType, var: newVar, name: newName };
+      }
+
+      logConsole(`[EDIT] Seg.${rIdx + 1} actualizado → ${newType} %${newVar.replace('_', '.')}`);
+      closeModal();
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    function deleteSelectedContact() {
+      if (!editingTarget || editingTarget.part !== 'contact') return;
+      const { rIdx, bIdx, cIdx } = editingTarget;
+      const branch = ladderRungs[rIdx].branches[bIdx];
+      branch.splice(cIdx, 1);
+
+      if (branch.length === 0 && ladderRungs[rIdx].branches.length > 1) {
+        ladderRungs[rIdx].branches.splice(bIdx, 1);
+      } else if (branch.length === 0) {
+        branch.push({ type: 'NO', var: 'I0_0', name: 'START' });
+      }
+
+      closeModal();
+      buildLadderDOM();
+      evaluateLadder();
+    }
+
+    /* ================= EVALUACIÓN EN TIEMPO REAL DEL LADDER ================= */
+    function evaluateLadder() {
+      ladderRungs.forEach((rung, rIdx) => {
+        const railL = document.getElementById(`rail-l-${rIdx}`);
+        const railR = document.getElementById(`rail-r-${rIdx}`);
+        if (railL) railL.classList.toggle('energized', PLC.run);
+
+        let anyBranchPower = false;
+
+        rung.branches.forEach((branch, bIdx) => {
+          let power = PLC.run;
+
+          branch.forEach((c, cIdx) => {
+            const wireEl = document.getElementById(`w-${rIdx}-${bIdx}-${cIdx}`);
+            const el = document.getElementById(`el-${rIdx}-${bIdx}-${cIdx}`);
+            if (wireEl) wireEl.classList.toggle('energized', power);
+
+            const cur = !!PLC.vars[c.var];
+            const prev = !!prevVars[c.var];
+            let cond = false;
+            if (c.type === 'NO') cond = cur;
+            else if (c.type === 'NC') cond = !cur;
+            else if (c.type === 'P') cond = cur && !prev;
+
+            const passed = power && cond;
+            if (el) el.classList.toggle('active', passed);
+            power = passed;
+          });
+
+          const wEnd = document.getElementById(`wend-${rIdx}-${bIdx}`);
+          const brEl = document.getElementById(`br-${rIdx}-${bIdx}`);
+          if (wEnd) wEnd.classList.toggle('energized', power);
+          if (brEl) {
+            brEl.classList.toggle('energized-left', PLC.run);
+            brEl.classList.toggle('energized-right', power);
+          }
+
+          if (power) anyBranchPower = true;
+        });
+
+        // Ejecutar bobina (COIL, SET, RESET, CTU)
+        const coil = rung.coil;
+        if (PLC.run) {
+          if (coil.type === 'COIL') {
+            PLC.vars[coil.var] = anyBranchPower;
+          } else if (coil.type === 'SET' && anyBranchPower) {
+            PLC.vars[coil.var] = true;
+          } else if (coil.type === 'RESET' && anyBranchPower) {
+            PLC.vars[coil.var] = false;
+          } else if (coil.type === 'CTU') {
+            if (anyBranchPower && !prevCtuPower[rIdx]) {
+              PLC.counter.cv++;
+              logConsole(`[CTU] Pieza contada → C1 = ${PLC.counter.cv}/${PLC.counter.pv}`);
+            }
+            prevCtuPower[rIdx] = anyBranchPower;
+            PLC.vars.C1_Q = PLC.counter.cv >= PLC.counter.pv;
+          }
+        }
+
+        const coilOn = !!PLC.vars[coil.var];
+        const wCoil = document.getElementById(`wcoil-${rIdx}`);
+        const wOut = document.getElementById(`wcoil-out-${rIdx}`);
+        const coilEl = document.getElementById(`coil-${rIdx}`);
+        const coilSym = document.getElementById(`coilsym-${rIdx}`);
+
+        if (wCoil) wCoil.classList.toggle('energized', anyBranchPower);
+        if (coilEl) coilEl.classList.toggle('active', coilOn);
+        if (wOut) wOut.classList.toggle('energized', coilOn);
+        if (railR) railR.classList.toggle('energized', coilOn);
+        if (coilSym && coil.type === 'CTU') {
+          coilSym.textContent = `[CTU ${PLC.counter.cv}/${PLC.counter.pv}]`;
+        }
+      });
+
+      Object.keys(PLC.vars).forEach(k => { prevVars[k] = PLC.vars[k]; });
+    }
+
+    /* ================= CONTROLES DEL OPERADOR Y NAVEGACIÓN ================= */
+    function switchPage(pageId, btn) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('page-' + pageId).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function setPlcRun(isRun) {
+      PLC.run = isRun;
+      document.getElementById('headerLed').classList.toggle('on', isRun);
+      const txt = document.getElementById('headerStatusText');
+      txt.textContent = isRun ? 'RUN' : 'STOP';
+      txt.style.color = isRun ? '#10b981' : '#ef4444';
+      logConsole(isRun ? '[PLC] CPU en modo RUN.' : '[PLC] CPU en STOP.');
+    }
+
+    function pulseInput(varName, ms = 250) {
+      PLC.vars[varName] = true;
+      setTimeout(() => { PLC.vars[varName] = false; }, ms);
+    }
+
+    function pressStart() {
+      if (!PLC.run) {
+        logConsole('[WARN] CPU en STOP. Pulsa RUN primero.');
+        return;
+      }
+      if (PLC.vars.C1_Q) {
+        logConsole('[WARN] Lote completado. Pulsa RESET (S3).');
+        return;
+      }
+      pulseInput('I0_0');
+      setStage(1);
+      if (PLC.pieces.length === 0) {
+        spawnPiece(Math.random() < 0.5 ? 'Fe' : 'No-Fe');
+      }
+      logConsole('[OP] START (S1) → Faja en marcha (Etapa E1).');
+    }
+
+    function pressStop() {
+      pulseInput('I0_1');
+      setStage(0);
+      PLC.vars.Q0_0 = false;
+      PLC.vars.Q0_1 = false;
+      logConsole('[OP] STOP (S2) → Faja detenida (Etapa E0).');
+    }
+
+    function resetPLC() {
+      pulseInput('I0_2');
+      PLC.counter.cv = 0;
+      PLC.tolvaFe = 0;
+      PLC.tolvaNoFe = 0;
+      PLC.vars.C1_Q = false;
+      PLC.vars.Q0_0 = false;
+      PLC.vars.Q0_1 = false;
+      PLC.vars.Q0_2 = false;
+      PLC.pieces = [];
+      PLC.pistonExtension = 0;
+      setStage(0);
+      logConsole('[OP] RESET (S3) → Contador C1 y etapas reiniciados.');
+    }
+
+    function setStage(s) {
+      PLC.stage = s;
+      PLC.vars.M0_0 = s === 0;
+      PLC.vars.M0_1 = s === 1 || s === 2 || s === 3;
+      PLC.vars.M0_2 = s === 2;
+      PLC.vars.M0_3 = s === 3;
+      PLC.vars.M0_4 = s === 4;
+    }
+
+    function updatePreset(val) {
+      const n = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
+      PLC.counter.pv = n;
+      document.getElementById('counterPresetInput').value = n;
+      PLC.vars.C1_Q = PLC.counter.cv >= PLC.counter.pv;
+      if (PLC.vars.C1_Q) setStage(4);
+      logConsole(`[PARAM] Límite de lote C1.PV = ${n}`);
+    }
+
+    function toggleAutoFeed() {
+      PLC.autoFeed = !PLC.autoFeed;
+      const btn = document.getElementById('btnAutoFeed');
+      btn.classList.toggle('on', PLC.autoFeed);
+      btn.textContent = `Auto-Alimentación: ${PLC.autoFeed ? 'ON' : 'OFF'}`;
+    }
+
+    function clearBelt() {
+      PLC.pieces = [];
+      logConsole('[PLANTA] Cinta limpiada.');
+    }
+
+    function spawnPiece(type) {
+      if (PLC.pieces.some(p => p.x < 85 && !p.ejected)) return;
+      PLC.pieces.push({ type, x: 35, y: 120, ejected: false });
+    }
+
+    function logConsole(msg) {
+      const box = document.getElementById('consoleLog');
+      const line = document.createElement('div');
+      line.textContent = msg;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    /* ================= CICLO DE SCAN DEL PLC ================= */
+    function scanPLC() {
+      if (PLC.run) {
+        // 1. Evaluar programa Ladder
+        evaluateLadder();
+
+        // 2. Comprobar fin de lote
+        if (PLC.vars.C1_Q && PLC.stage !== 4) {
+          setStage(4);
+          logConsole(`[LOTE] ¡Lote de ${PLC.counter.pv} piezas completado! Faja detenida.`);
+        }
+
+        // 3. Auto-alimentación si la faja está en marcha
+        if (PLC.vars.Q0_0 && PLC.autoFeed) {
+          PLC.spawnTimer += 30;
+          if (PLC.spawnTimer >= 2200) {
+            PLC.spawnTimer = 0;
+            spawnPiece(Math.random() < 0.5 ? 'Fe' : 'No-Fe');
+          }
+        }
+
+        // 4. Animación de la faja, pistón Y1 y sensores
+        if (PLC.vars.Q0_0) {
+          PLC.beltOffset = (PLC.beltOffset + 2.4) % 24;
+        }
+        PLC.pistonExtension += ((PLC.vars.Q0_1 ? 1 : 0) - PLC.pistonExtension) * 0.25;
+
+        let sB1 = false, sB2 = false, sFC1 = false, sFC2 = false;
+
+        for (let i = PLC.pieces.length - 1; i >= 0; i--) {
+          const p = PLC.pieces[i];
+
+          if (p.ejected) {
+            p.y += 4.5;
+            if (p.y > 220) {
+              PLC.tolvaFe++;
+              PLC.pieces.splice(i, 1);
+            }
+            continue;
+          }
+
+          if (PLC.vars.Q0_0) p.x += 2.4;
+
+          if (p.x >= 40 && p.x <= 75) sFC1 = true;
+          if (p.x >= 415 && p.x <= 445) sFC2 = true;
+
+          // Zona de inspección (B1_IND y B2_CAP)
+          if (p.x >= 205 && p.x <= 245) {
+            sB2 = true;
+            if (p.type === 'Fe') sB1 = true;
+
+            if (PLC.vars.Q0_0 && !PLC.vars.C1_Q) {
+              setStage(p.type === 'Fe' ? 2 : 3);
+            }
+          }
+
+          // Expulsión por pistón Y1
+          if (PLC.vars.Q0_1 && p.x >= 215 && p.x <= 245) {
+            p.ejected = true;
+          }
+
+          // Salida a Tolva No-Fe
+          if (p.x > 455) {
+            PLC.tolvaNoFe++;
+            PLC.pieces.splice(i, 1);
+          }
+        }
+
+        if (!sB2 && PLC.vars.Q0_0 && !PLC.vars.C1_Q) {
+          setStage(1);
+        }
+
+        PLC.vars.I0_3 = sB1;
+        PLC.vars.I0_4 = sB2;
+        PLC.vars.I0_5 = sFC1;
+        PLC.vars.I0_6 = sFC2;
+      }
+
+      updateUI();
+      drawPlant();
+    }
+
+    /* ================= INTERFAZ Y TABLA DE OBSERVACIÓN ================= */
+    function buildWatchTable() {
+      const watch = document.getElementById('watchTable');
+      watch.innerHTML = Object.keys(VAR_LABELS).map(k => `
+        <div class="watch-item">
+          <span class="bit-dot" id="dot-${k}"></span>
+          <span>${VAR_LABELS[k]}</span>
+        </div>
+      `).join('');
+    }
+
+    function updateUI() {
+      for (let i = 0; i <= 4; i++) {
+        const el = document.getElementById(`g-step-${i}`);
+        if (el) el.classList.toggle('active', PLC.stage === i);
+      }
+      document.getElementById('grafcetStageBadge').textContent = `ETAPA E${PLC.stage}`;
+      document.getElementById('g-c1-label').textContent = `Lote C1 = ${PLC.counter.cv} / ${PLC.counter.pv}`;
+
+      const banner = document.getElementById('plantBanner');
+      const speedBadge = document.getElementById('beltSpeedBadge');
+      if (PLC.vars.C1_Q) {
+        banner.textContent = `★ LOTE COMPLETADO (${PLC.counter.cv}/${PLC.counter.pv}) — PULSA RESET (S3)`;
+        banner.style.color = '#f59e0b';
+        speedBadge.textContent = '0.0 m/s';
+      } else if (PLC.vars.Q0_0) {
+        banner.textContent = `▶ FAJA EN MARCHA — PROCESADAS: ${PLC.counter.cv} / ${PLC.counter.pv}`;
+        banner.style.color = '#10b981';
+        speedBadge.textContent = '1.2 m/s';
+      } else {
+        banner.textContent = '■ FAJA DETENIDA — PULSA START (S1) PARA INICIAR';
+        banner.style.color = '#38bdf8';
+        speedBadge.textContent = '0.0 m/s';
+      }
+
+      Object.keys(VAR_LABELS).forEach(k => {
+        const dot = document.getElementById('dot-' + k);
+        if (dot) dot.classList.toggle('on', !!PLC.vars[k]);
+      });
+    }
+
+    /* ================= DIBUJO EN CANVAS DE LA FAJA ================= */
+    const canvas = document.getElementById('conveyorCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function drawPlant() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Faja transportadora
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(20, 108, 425, 44);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 108, 425, 44);
+
+      ctx.strokeStyle = '#334155';
+      for (let x = 20 + PLC.beltOffset; x < 445; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, 110);
+        ctx.lineTo(x, 150);
+        ctx.stroke();
+      }
+
+      // Rodillos
+      [30, 435].forEach(rx => {
+        ctx.beginPath();
+        ctx.arc(rx, 130, 16, 0, Math.PI * 2);
+        ctx.fillStyle = PLC.vars.Q0_0 ? '#059669' : '#334155';
+        ctx.fill();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.stroke();
+      });
+
+      // Sensores FC1, B1_IND, B2_CAP, FC2
+      const sensors = [
+        { x: 58,  label: 'FC1',    on: PLC.vars.I0_5 },
+        { x: 208, label: 'B1 IND', on: PLC.vars.I0_3 },
+        { x: 248, label: 'B2 CAP', on: PLC.vars.I0_4 },
+        { x: 425, label: 'FC2',    on: PLC.vars.I0_6 }
+      ];
+      sensors.forEach(s => {
+        ctx.fillStyle = s.on ? '#10b981' : '#475569';
+        ctx.fillRect(s.x - 8, 82, 16, 18);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '10px Consolas';
+        ctx.textAlign = 'center';
+        ctx.fillText(s.label, s.x, 74);
+      });
+
+      // Desviador / Pistón Y1
+      const extY = 38 + PLC.pistonExtension * 66;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(216, 14, 24, 24);
+      ctx.strokeStyle = '#64748b';
+      ctx.strokeRect(216, 14, 24, 24);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(225, 38, 6, extY - 38);
+      ctx.fillStyle = PLC.vars.Q0_1 ? '#f59e0b' : '#64748b';
+      ctx.fillRect(214, extY, 28, 7);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '10px Consolas';
+      ctx.textAlign = 'center';
+      ctx.fillText('Y1', 228, 10);
+
+      // TOLVA Fe
+      ctx.fillStyle = '#431407';
+      ctx.strokeStyle = '#f97316';
+      ctx.fillRect(182, 186, 92, 66);
+      ctx.strokeRect(182, 186, 92, 66);
+      ctx.fillStyle = '#ffedd5';
+      ctx.font = 'bold 11px Consolas';
+      ctx.fillText('TOLVA Fe', 228, 208);
+      ctx.font = 'bold 18px Consolas';
+      ctx.fillText(PLC.tolvaFe, 228, 236);
+
+      // TOLVA No-Fe
+      ctx.fillStyle = '#082f49';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.fillRect(380, 186, 90, 66);
+      ctx.strokeRect(380, 186, 90, 66);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = 'bold 11px Consolas';
+      ctx.fillText('TOLVA No-Fe', 425, 208);
+      ctx.font = 'bold 18px Consolas';
+      ctx.fillText(PLC.tolvaNoFe, 425, 236);
+
+      // Piezas sobre la faja
+      PLC.pieces.forEach(p => {
+        ctx.fillStyle = p.type === 'Fe' ? '#f97316' : '#38bdf8';
+        ctx.fillRect(p.x - 13, p.y, 26, 20);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(p.x - 13, p.y, 26, 20);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9px Consolas';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.type === 'Fe' ? 'Fe' : 'No', p.x, p.y + 13);
+      });
+    }
+
+    /* ================= INICIALIZACIÓN ================= */
+    buildWatchTable();
+    loadDefaultLadder();
+    updateUI();
+    drawPlant();
+    setInterval(scanPLC, 30);
+  </script>
+</body>
+</html>
